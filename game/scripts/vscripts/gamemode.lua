@@ -18,33 +18,22 @@ require('pog_creep')
 require('pog_rune')
 -- pog_map.lua
 require('pog_map')
+-- pog_teleport.lua
+require('pog_teleport')
+-- pog_vision.lua
+require('pog_vision')
 
---[[
-  This function should be used to set up Async precache calls at the beginning of the gameplay.
-
-  In this function, place all of your PrecacheItemByNameAsync and PrecacheUnitByNameAsync.  These calls will be made
-  after all players have loaded in, but before they have selected their heroes. PrecacheItemByNameAsync can also
-  be used to precache dynamically-added datadriven abilities instead of items.  PrecacheUnitByNameAsync will 
-  precache the precache{} block statement of the unit and all precache{} block statements for every Ability# 
-  defined on the unit.
-
-  This function should only be called once.  If you want to/need to precache more items/abilities/units at a later
-  time, you can call the functions individually (for example if you want to precache units in a new wave of
-  holdout).
-
-  This function should generally only be used if the Precache() function in addon_game_mode.lua is not working.
-]]
-function barebones:PostLoadPrecache()
-	DebugPrint("[BAREBONES] Performing Post-Load precache.")
-	--PrecacheItemByNameAsync("item_example_item", function(...) end)
-	--PrecacheItemByNameAsync("example_ability", function(...) end)
-
-	--PrecacheUnitByNameAsync("npc_dota_hero_viper", function(...) end)
-	--PrecacheUnitByNameAsync("npc_dota_hero_enigma", function(...) end)
+-- Hero IDs have gaps, so the draft is built from herolist.txt instead of a number range.
+function barebones:getDraftHeroIDs()
+	local ids = {}
+	for name, enabled in pairs(LoadKeyValues("scripts/npc/herolist.txt")) do
+		local id = DOTAGameManager:GetHeroIDByName(name)
+		if tonumber(enabled) == 1 and id ~= nil and id > 0 then
+			table.insert(ids, id)
+		end
+	end
+	return ids
 end
-
-
--- global POST pick phase ban
 
 --[[
   This function is called once and only once after all players have loaded into the game, right as the hero selection time begins.
@@ -59,26 +48,21 @@ function barebones:OnAllPlayersLoaded()
   -- clear blacklist
   GameRules:ClearHeroBlacklist()
   GameRules:SetHideBlacklistedHeroes(true)
-  -- generate list of all hero id's that aren't banned
-  	local heroList = {}
-  	for i = 1, DOTA_MAX_HERO_COUNT do
-		heroList[i] = i
-	end
-	-- randomly shuffle list
-	local toBan = barebones:shuffle(heroList)
-	-- pull heroes from random list you want banned
-	for index = 1, POG_BAN_COUNT do
-		-- prevent banning muerta
-		if toBan[index] ~= 138 then
-			GameRules:AddHeroIDToBlacklist(toBan[index])
-		end
-	end	
-	-- set the rest of the heroes to the remaining pool
+  -- ban a random part of the roster, the rest is this game's draft pool
+	local heroList = barebones:shuffle(barebones:getDraftHeroIDs())
+	local banCount = #heroList - POG_HERO_POOL_SIZE
 	local i = 0
 	POG_HERO_POOL = {}
-	for index = POG_BAN_COUNT, DOTA_MAX_HERO_COUNT do
-		POG_HERO_POOL[i] = toBan[index]
-		i = i + 1
+	for index, heroID in ipairs(heroList) do
+		-- Kept out of the pool as well, because the live bans take heroes from it
+		if heroID ~= POG_ALWAYS_AVAILABLE_HERO_ID then
+			if index > banCount then
+				POG_HERO_POOL[i] = heroID
+				i = i + 1
+			else
+				GameRules:AddHeroIDToBlacklist(heroID)
+			end
+		end
 	end
 	-- this will be used later
   
@@ -156,29 +140,11 @@ function barebones:InitGameMode()
 	GameRules:SetHideKillMessageHeaders(HIDE_KILL_BANNERS)
 	GameRules:LockCustomGameSetupTeamAssignment(LOCK_TEAMS)
 
-	-- This is multi-team configuration stuff
-	if USE_AUTOMATIC_PLAYERS_PER_TEAM then
-		local num = math.floor(10/MAX_NUMBER_OF_TEAMS)
-		local count = 0
-		for team, number in pairs(TEAM_COLORS) do
-			if count >= MAX_NUMBER_OF_TEAMS then
-				GameRules:SetCustomGameTeamMaxPlayers(team, 0)
-			else
-				GameRules:SetCustomGameTeamMaxPlayers(team, num)
-			end
-			count = count + 1
-		end
-	else
-		local count = 0
-		for team, number in pairs(CUSTOM_TEAM_PLAYER_COUNT) do
-			if count >= MAX_NUMBER_OF_TEAMS then
-				GameRules:SetCustomGameTeamMaxPlayers(team, 0)
-			else
-				GameRules:SetCustomGameTeamMaxPlayers(team, number)
-			end
-			count = count + 1
-		end
+	for team = DOTA_TEAM_FIRST, DOTA_TEAM_CUSTOM_MAX do
+		GameRules:SetCustomGameTeamMaxPlayers(team, 0)
 	end
+	GameRules:SetCustomGameTeamMaxPlayers(DOTA_TEAM_GOODGUYS, barebones:GetMaxTeamSize())
+	GameRules:SetCustomGameTeamMaxPlayers(DOTA_TEAM_BADGUYS, barebones:GetMaxTeamSize())
 
 	if USE_CUSTOM_TEAM_COLORS then
 		for team, color in pairs(TEAM_COLORS) do
@@ -191,25 +157,18 @@ function barebones:InitGameMode()
 	-- Event Hooks / Listeners
 	DebugPrint("[BAREBONES] Setting Event Hooks / Listeners.")
 	ListenToGameEvent('dota_player_gained_level', Dynamic_Wrap(barebones, 'OnPlayerLevelUp'), self)
-	ListenToGameEvent('dota_player_learned_ability', Dynamic_Wrap(barebones, 'OnPlayerLearnedAbility'), self)
 	ListenToGameEvent('entity_killed', Dynamic_Wrap(barebones, 'OnEntityKilled'), self)
 	ListenToGameEvent('player_connect_full', Dynamic_Wrap(barebones, 'OnConnectFull'), self)
 	ListenToGameEvent('player_disconnect', Dynamic_Wrap(barebones, 'OnDisconnect'), self)
-	ListenToGameEvent('dota_item_picked_up', Dynamic_Wrap(barebones, 'OnItemPickedUp'), self)
+	ListenToGameEvent('dota_buyback', Dynamic_Wrap(barebones, 'OnBuyback'), self)
 	ListenToGameEvent('last_hit', Dynamic_Wrap(barebones, 'OnLastHit'), self)
-	ListenToGameEvent('dota_rune_activated_server', Dynamic_Wrap(barebones, 'OnRuneActivated'), self)
-	ListenToGameEvent('tree_cut', Dynamic_Wrap(barebones, 'OnTreeCut'), self)
 
-	ListenToGameEvent('dota_player_used_ability', Dynamic_Wrap(barebones, 'OnAbilityUsed'), self)
 	ListenToGameEvent('game_rules_state_change', Dynamic_Wrap(barebones, 'OnGameRulesStateChange'), self)
 	ListenToGameEvent('npc_spawned', Dynamic_Wrap(barebones, 'OnNPCSpawned'), self)
 	ListenToGameEvent('dota_player_pick_hero', Dynamic_Wrap(barebones, 'OnPlayerPickHero'), self)
 	ListenToGameEvent("player_reconnected", Dynamic_Wrap(barebones, 'OnPlayerReconnect'), self)
 	ListenToGameEvent("player_chat", Dynamic_Wrap(barebones, 'OnPlayerChat'), self)
 
-	ListenToGameEvent("dota_tower_kill", Dynamic_Wrap(barebones, 'OnTowerKill'), self)
-	ListenToGameEvent("dota_player_selected_custom_team", Dynamic_Wrap(barebones, 'OnPlayerSelectedCustomTeam'), self)
-	ListenToGameEvent("dota_npc_goal_reached", Dynamic_Wrap(barebones, 'OnNPCGoalReached'), self)
 	ListenToGameEvent("game_rules_state_change", function(self)
 		local state = GameRules:State_Get()
 	
@@ -217,11 +176,10 @@ function barebones:InitGameMode()
 			local index = 0
 			local bans = 0
 			Timers:CreateTimer(20, function()
-				if POG_HERO_POOL[index] == nil then
+				while barebones:IsHeroPicked(POG_HERO_POOL[index]) do
 					index = index + 1
-					return POG_ADDITIONAL_BAN_FREQUENCY
 				end
-				if index >= 20 then
+				if index >= 20 or POG_HERO_POOL[index] == nil then
 					return
 				end
 				GameRules:AddHeroIDToBlacklist(POG_HERO_POOL[index])
@@ -237,12 +195,12 @@ function barebones:InitGameMode()
 		if state == DOTA_GAMERULES_STATE_PRE_GAME then
 			-- pog map setup
 			barebones:setup_map()
-			-- barebones:replaceRoshan()
+			barebones:setupRoshan()
+			barebones:trackSeenHeroes()
 			barebones:SetTeamCounts()
 		end
 		if state == DOTA_GAMERULES_STATE_GAME_IN_PROGRESS then
 			-- pog timer setup
-			GameRules:SpawnNeutralCreeps()
 			barebones:startRunes("top_rune")
 			barebones:startRunes("bot_rune")
 			barebones:startTeamWaves("lane_mid_goodguys_melee_spawner", "lane_mid_pathcorner_goodguys_2", DOTA_TEAM_GOODGUYS, true)
@@ -267,34 +225,23 @@ function barebones:InitGameMode()
 	-- Setting the Damage filter
 	gamemode:SetDamageFilter(Dynamic_Wrap(barebones, "DamageFilter"), self)
 
-	-- Setting the Modifier filter
-	gamemode:SetModifierGainedFilter(Dynamic_Wrap(barebones, "ModifierFilter"), self)
-
 	-- Setting the Experience filter
 	gamemode:SetModifyExperienceFilter(Dynamic_Wrap(barebones, "ExperienceFilter"), self)
-
-	-- Setting the Tracking Projectile filter
-	gamemode:SetTrackingProjectileFilter(Dynamic_Wrap(barebones, "ProjectileFilter"), self)
 
 	-- Setting the bounty rune pickup filter
 	gamemode:SetBountyRunePickupFilter(Dynamic_Wrap(barebones, "BountyRuneFilter"), self)
 
-	-- Setting the Healing filter
-	gamemode:SetHealingFilter(Dynamic_Wrap(barebones, "HealingFilter"), self)
-
 	-- Setting the Gold Filter
 	gamemode:SetModifyGoldFilter(Dynamic_Wrap(barebones, "GoldFilter"), self)
-
-	-- Setting the Inventory filter
-	gamemode:SetItemAddedToInventoryFilter(Dynamic_Wrap(barebones, "InventoryFilter"), self)
 
 	DebugPrint("[BAREBONES] Done with setting Filters.")
 
 	-- Global Lua Modifiers
-	LinkLuaModifier("modifier_custom_invulnerable", "modifiers/modifier_custom_invulnerable", LUA_MODIFIER_MOTION_NONE)
 	LinkLuaModifier("modifier_pog_regen_rune", "modifiers/modifier_pog_regen_rune", LUA_MODIFIER_MOTION_NONE)
 	LinkLuaModifier("modifier_player_deficit", "modifiers/modifier_player_deficit", LUA_MODIFIER_MOTION_NONE)
 	LinkLuaModifier("modifier_pog_gg", "modifiers/modifier_pog_gg", LUA_MODIFIER_MOTION_NONE)
+	LinkLuaModifier("modifier_pog_roshans_banner", "modifiers/modifier_pog_roshans_banner", LUA_MODIFIER_MOTION_NONE)
+	LinkLuaModifier("modifier_pog_roshans_banner_effect", "modifiers/modifier_pog_roshans_banner", LUA_MODIFIER_MOTION_NONE)
 
 
 	print("[BAREBONES] initialized.")
@@ -378,16 +325,28 @@ function barebones:CaptureGameMode()
 	end
 end
 
+function barebones:IsHeroPicked(heroID)
+	for playerID = 0, POG_MAX_PLAYER_COUNT do
+		if heroID ~= nil and PlayerResource:IsValidPlayerID(playerID) and PlayerResource:GetSelectedHeroID(playerID) == heroID then
+			return true
+		end
+	end
+	return false
+end
+
 function barebones:startRunes(rune_name)
-	local first = true
+	local last_rune = nil
 	Timers:CreateTimer(function()
 		local rune_spawn = Entities:FindByName(nil, rune_name):GetAbsOrigin()
-		if first then
-			CreateRune(rune_spawn, DOTA_RUNE_BOUNTY)
-			first = false
-		else
-			CreateRune(rune_spawn, RandomInt(0, 6))
+		local rune_type = DOTA_RUNE_BOUNTY
+		if last_rune ~= nil then
+			rune_type = RandomInt(0, 6)
+			-- The engine does not replace a rune that nobody took
+			if not last_rune:IsNull() then
+				UTIL_Remove(last_rune)
+			end
 		end
+		last_rune = CreateRune(rune_spawn, rune_type)
 		return POG_RUNE_SPAWN_RATE
 	end)
 end

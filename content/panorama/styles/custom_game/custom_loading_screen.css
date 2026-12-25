@@ -1,29 +1,47 @@
 .AddonLoadingRoot
 {
 	width: 100%;
-    height: 100%;
-    /* background-color: black; */
-    background-image: url("file://{images}/custom_game/loading_screen/loading.jpg");
+	height: 100%;
+	background-image: url("file://{images}/custom_game/loading_screen/loading.jpg");
 	background-position: center center;
 	background-size: 100% 100%;
 	background-repeat: no-repeat;
 }
 
+/* Team select covers the right 40% of this screen, so the title stays on the left. */
 #TitlePanel
 {
 	horizontal-align: left;
+	margin-left: 170px;
 	vertical-align: bottom;
-	margin-bottom: 150px;
-	margin-left: 100px;
-	flow-children: right;
+	margin-bottom: 230px;
+	flow-children: down;
 }
 
 #AddonTitle
 {
-	margin-bottom: -15px;
-	vertical-align: center;
-	text-transform: uppercase;
-	font-size: 80px;
-	color: #cccccc;
-	text-shadow: 2px 2px 2px #000000;
+	horizontal-align: center;
+	font-size: 128px;
+	font-weight: bold;
+	letter-spacing: 14px;
+	color: gradient( linear, 0% 0%, 100% 0%, from( #7de0a4 ), color-stop( 0.5, #f4efe2 ), to( #ee7a5c ) );
+	text-shadow: 0px 4px 12px 3.0 #000000;
+}
+
+#TitleRule
+{
+	horizontal-align: center;
+	width: 560px;
+	height: 2px;
+	background-color: gradient( linear, 0% 0%, 100% 0%, from( #3dd29600 ), color-stop( 0.5, #f4efe2 ), to( #e0503000 ) );
+}
+
+#AddonModes
+{
+	horizontal-align: center;
+	margin-top: 14px;
+	font-size: 30px;
+	letter-spacing: 8px;
+	color: #cfc9ba;
+	text-shadow: 0px 2px 6px 2.0 #000000;
 }

@@ -38,28 +38,12 @@
 
 		// Special	
 		//-------------------------------------------------------------------------------------------------------------
-		"AbilitySpecial"
+		"AbilityValues"
 		{
-			"01"
-			{
-				"var_type"				"FIELD_INTEGER"
-				"lifetime"				"180"
-			}
-			"02"
-			{
-				"var_type"				"FIELD_INTEGER"
-				"vision_range_tooltip"	"1600"
-			}
-			"03"
-			{
-				"var_type"				"FIELD_INTEGER"
-				"health"				"200"
-			}
-			"04"
-			{
-				"var_type"				"FIELD_INTEGER"
-				"duration_minutes_tooltip"				"3"
-			}
+			"lifetime"                    "180"
+			"vision_range_tooltip"        "1600"
+			"health"                      "200"
+			"duration_minutes_tooltip"    "3"
 		}
 	}
 }

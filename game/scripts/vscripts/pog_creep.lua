@@ -25,7 +25,7 @@ function barebones:getCreep(prefix, type, isRadiant, upgradesOnMelee)
 	end
 end
 
-function barebones:Get_POG_NEUTRAL_EXPERIENCE (playerID)
+function barebones:Get_POG_NEUTRAL_EXPERIENCE (playerID, creep_experience)
   local experience = POG_NEUTRAL_EXPERIENCE_BASE
   local game_time	= math.floor(GameRules:GetDOTATime(false, false) / 60)
   experience = experience + (game_time * POG_NEUTRAL_EXPERIENCE_SCALING)
@@ -35,21 +35,22 @@ function barebones:Get_POG_NEUTRAL_EXPERIENCE (playerID)
   if barebones:Is4v4() then
     experience = experience * POG_4v4_NEUTRAL_EXPERIENCE_SCALING
   end
-  return experience
+  local average = POG_NEUTRAL_AVERAGE_EXPERIENCE
+  if barebones:Is3v3() or barebones:Is4v4() then
+    average = POG_BIG_MAP_NEUTRAL_AVERAGE_EXPERIENCE
+  end
+  average = average + NEUTRAL_UPGRADE_EXPERIENCE * math.floor(game_time / NEUTRAL_UPGRADE_MINUTES)
+  return math.floor(experience * creep_experience / average + 0.5)
 end
 
 function barebones:Get_POG_BOUNTY (bounty, killed_entity)
   local reason = 0
-  local id = nil
-  if killed_entity:IsPlayer() then
-    reason = DOTA_ModifyGold_HeroKill
-	id = killed_entity:GetPlayerID():GetOwnerEntity():GetPlayerID()
-  elseif killed_entity:GetName() == "npc_dota_creep_lane" then
+  if killed_entity:GetName() == "npc_dota_creep_lane" then
     reason = DOTA_ModifyGold_CreepKill
   elseif killed_entity:GetName() == "npc_dota_creep_neutral" then
     reason = DOTA_ModifyGold_NeutralKill
   end
-  return barebones:Get_POG_GOLD_WITH_REASON(bounty, reason, id)
+  return barebones:Get_POG_GOLD_WITH_REASON(bounty, reason, nil)
 end
 
 function barebones:Get_POG_GOLD_WITH_REASON (gold, reason, playerID)
@@ -82,11 +83,6 @@ function barebones:Get_POG_GOLD_WITH_REASON (gold, reason, playerID)
 
 	if reason == DOTA_ModifyGold_HeroKill then
 		gold = math.floor(gold * barebones:Get_POG_HERO_GOLD_MULTIPLIER(playerID))
-		-- if POG_COMEBACK_ENABLED then
-		-- 	DebugPrint("Comeback Gold Enabled, before: "..gold)
-		-- 	gold = math.floor(gold * barebones:Get_POG_COMEBACK_KILL_AMOUNT(playerID))
-		-- 	DebugPrint("Comeback Gold Enabled, after: "..gold)
-		-- end
 	end
 	
 	if reason == DOTA_ModifyGold_NeutralKill or reason == DOTA_ModifyGold_CourierKill or reason == DOTA_ModifyGold_Building then
@@ -113,7 +109,7 @@ end
 function barebones:Get_POG_MELEE_SPAWN_AMOUNT()
   local spawn_amount = POG_MELEE_SPAWN_AMOUNT
   if barebones:Is4v4() then
-    spawn_amount = spawn_amount + POG_4v4_RANGED_ADDITIONAL_SPAWN
+    spawn_amount = spawn_amount + POG_4v4_MELEE_ADDITIONAL_SPAWN
   end
   return spawn_amount
 end
@@ -181,60 +177,136 @@ end
 
 
 -- POG ROSHAN
--- ROSHAN_DEATHS = 0
--- ROSHAN_LOCATION = Vector(0, 0, 0)
--- function barebones:replaceRoshan()
--- 	if barebones:Is3v3() or barebones:Is4v4() then
--- 		-- reset deaths
--- 		ROSHAN_DEATHS = 0
--- 		-- find roshan model
--- 		local rosh = Entities:FindByName(nil, "445_npc_1")
--- 		rosh:AddItem(CreateItem("item_aegis", nil, nil))
--- 		ROSHAN_LOCATION = rosh:GetAbsOrigin()
--- 		-- create new pog rosh
--- 		-- barebones:spawnRoshan()
--- 	end
--- end
+ROSHAN_DEATHS = 0
+ROSHAN_KILLER_TEAM = nil
+ROSHAN_LOCATION = nil
 
--- function barebones:spawnRoshan()
--- 	if barebones:Is3v3() or barebones:Is4v4() then
--- 		local pog_rosh = CreateUnitByName("npc_dota_roshan", ROSHAN_LOCATION, false, nil, nil, DOTA_TEAM_NEUTRALS)
--- 		-- give him aegis
--- 		Timers:CreateTimer(1, function()
--- 			pog_rosh:AddItem(CreateItem("item_aegis", nil, nil))
--- 			if ROSHAN_DEATHS >= 1 then
--- 				pog_rosh:AddItem(CreateItem("item_cheese", nil, nil))
--- 			end
--- 			if ROSHAN_DEATHS == 1 then
--- 				pog_rosh:AddItem(CreateItem("item_aghanims_shard", nil, nil))
--- 			end
--- 			if ROSHAN_DEATHS == 2 then
--- 				pog_rosh:AddItem(CreateItem("item_refresher_shard", nil, nil))
--- 				pog_rosh:AddItem(CreateItem("item_ultimate_scepter_2", nil, nil))
--- 			end
--- 		end)
--- 	end
--- end
+-- Only pog3v3 and pog4v4 have a Roshan pit, marked by this info_target.
+-- Neither map has a Roshan spawner entity, so every spawn comes from here.
+ROSHAN_SPAWN_MARKER = "rosh_spawn_pog"
 
--- function barebones:onRoshanDeath(deathLocation)
--- 	if barebones:Is3v3() or barebones:Is4v4() then
--- 		-- drop items
--- 		ROSHAN_DEATHS = ROSHAN_DEATHS + 1
--- 		-- CreateItemOnPositionSync(deathLocation, CreateItem("item_aegis", nil, nil))
--- 		-- if ROSHAN_DEATHS >= 2 then
--- 		-- 	CreateItemOnPositionSync(deathLocation, CreateItem("item_cheese", nil, nil))
--- 		-- end
--- 		-- if ROSHAN_DEATHS == 2 then
--- 		-- 	CreateItemOnPositionSync(deathLocation, CreateItem("item_aghanims_shard", nil, nil))
--- 		-- end
--- 		-- if ROSHAN_DEATHS == 3 then
--- 		-- 	CreateItemOnPositionSync(deathLocation, CreateItem("item_refresher_shard", nil, nil))
--- 		-- 	CreateItemOnPositionSync(deathLocation, CreateItem("item_ultimate_scepter_2", nil, nil))
--- 		-- end
--- 		-- create respawn of rosh
--- 		Timers:CreateTimer(RandomInt(ROSHAN_MINIMUM_RESPAWN, ROSHAN_MAXIMUM_RESPAWN), function()
--- 			barebones:spawnRoshan()
--- 		end)
---    end
+function barebones:setupRoshan()
+	local marker = Entities:FindByName(nil, ROSHAN_SPAWN_MARKER)
+	if marker == nil then
+		if barebones:Is3v3() or barebones:Is4v4() then
+			print("[POG] No "..ROSHAN_SPAWN_MARKER.." entity on "..GetMapName()..", Roshan will not spawn")
+		end
+		return
+	end
+	ROSHAN_DEATHS = 0
+	ROSHAN_KILLER_TEAM = nil
+	ROSHAN_LOCATION = marker:GetAbsOrigin()
+	barebones:spawnRoshan()
+end
 
--- end
+-- As in Dota, the banner drops from the second death on and the refresher shard from the
+-- third. The earlier cheese, the shard and the scepter are this mod's own. The _roshan
+-- variants are the consumables, the plain Aghanim's items are the passive shop versions.
+function barebones:getRoshanDrops(previousDeaths)
+	local drops = { "item_aegis" }
+	if previousDeaths >= 1 then
+		table.insert(drops, "item_cheese")
+		table.insert(drops, "item_roshans_banner")
+	end
+	if previousDeaths >= 2 then
+		table.insert(drops, "item_refresher_shard")
+	end
+	if previousDeaths == 1 then
+		table.insert(drops, "item_aghanims_shard_roshan")
+	elseif previousDeaths == 2 then
+		table.insert(drops, "item_ultimate_scepter_roshan")
+	end
+	return drops
+end
+
+function barebones:spawnRoshan()
+	local rosh = CreateUnitByName("npc_dota_roshan", ROSHAN_LOCATION, true, nil, nil, DOTA_TEAM_NEUTRALS)
+	if rosh == nil then
+		print("[POG] Failed to create npc_dota_roshan")
+		return
+	end
+	barebones:leashRoshan(rosh)
+	-- His inventory is the loot table: the engine drops it when he dies.
+	local drops = barebones:getRoshanDrops(ROSHAN_DEATHS)
+	local banner_level = ROSHAN_DEATHS
+	Timers:CreateTimer(1, function()
+		if rosh:IsNull() or not rosh:IsAlive() then
+			return
+		end
+		for _, item_name in ipairs(drops) do
+			local item = CreateItem(item_name, nil, nil)
+			-- The banner gets stronger with every drop, starting at level 1 on the second death.
+			if item_name == "item_roshans_banner" then
+				item:SetLevel(math.min(banner_level, item:GetSpecialValueFor("max_level")))
+			end
+			rosh:AddItem(item)
+		end
+	end)
+end
+
+-- The item is used up once the banner stands, so its level is read from the banner's
+-- health: four points for every hit it takes to destroy it.
+function barebones:empowerBanner(banner)
+	Timers:CreateTimer(0.1, function()
+		if banner:IsNull() or not banner:IsAlive() then
+			return
+		end
+		local radius = ROSHAN_BANNER_RADIUS[1]
+		for level, hits in ipairs(ROSHAN_BANNER_HITS) do
+			if banner:GetMaxHealth() >= hits * 4 then
+				radius = ROSHAN_BANNER_RADIUS[level]
+			end
+		end
+		banner:AddNewModifier(banner, nil, "modifier_pog_roshans_banner", { radius = radius })
+	end)
+end
+
+-- The engine only sends Roshan home when a map spawner created him. Without this
+-- he chases a target out of the pit and stays wherever he loses it.
+function barebones:leashRoshan(rosh)
+	local returning = false
+	Timers:CreateTimer(function()
+		if rosh:IsNull() or not rosh:IsAlive() then
+			return
+		end
+		local distance = (rosh:GetAbsOrigin() - ROSHAN_LOCATION):Length2D()
+		if distance <= ROSHAN_HOME_RADIUS then
+			returning = false
+		elseif distance > ROSHAN_LEASH_RANGE or rosh:GetAggroTarget() == nil then
+			returning = true
+		end
+		if returning then
+			rosh:MoveToPosition(ROSHAN_LOCATION)
+		end
+		return 0.5
+	end)
+end
+
+-- The engine never casts the roar for a Roshan that a script created.
+function barebones:roarAtKillers(rosh, attacker, damage)
+	if ROSHAN_KILLER_TEAM == nil or attacker:GetTeamNumber() ~= ROSHAN_KILLER_TEAM then
+		return
+	end
+	local health = rosh:GetHealth() - damage
+	local roar = rosh:FindAbilityByName("roshan_revengeroar")
+	if health <= 0 or health >= rosh:GetMaxHealth() * ROSHAN_ROAR_HEALTH or roar == nil or not roar:IsCooldownReady() then
+		return
+	end
+	-- Not cast inside the damage filter, because the roar deals damage itself
+	Timers:CreateTimer(0.03, function()
+		if not rosh:IsNull() and rosh:IsAlive() and roar:IsCooldownReady() then
+			rosh:CastAbilityNoTarget(roar, -1)
+		end
+	end)
+end
+
+function barebones:onRoshanDeath(killer_team)
+	if ROSHAN_LOCATION == nil then
+		return
+	end
+	ROSHAN_DEATHS = ROSHAN_DEATHS + 1
+	ROSHAN_KILLER_TEAM = killer_team
+	Timers:CreateTimer(RandomInt(ROSHAN_MINIMUM_RESPAWN, ROSHAN_MAXIMUM_RESPAWN), function()
+		barebones:spawnRoshan()
+	end)
+end

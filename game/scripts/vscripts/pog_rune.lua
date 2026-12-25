@@ -4,9 +4,11 @@ function barebones:PogRuneOnUnitKilled (killer_unit, killed_unit)
   if killed_unit:GetUnitName() == "npc_dota_pog_regen_rune" then
     -- do rune effect
     killer_unit:AddNewModifier(killer_unit, nil, "modifier_pog_regen_rune", {duration=POG_RUNE_REGEN_DURATION})
-    pog_regen = killer_unit:FindModifierByName("modifier_pog_regen_rune")
+    local pog_regen = killer_unit:FindModifierByName("modifier_pog_regen_rune")
     if pog_regen ~= nil then
-      pog_regen:IncrementStackCount()
+      if pog_regen:GetStackCount() < POG_RUNE_REGEN_MAX_STACKS then
+        pog_regen:IncrementStackCount()
+      end
       pog_regen:ForceRefresh()
     end
     

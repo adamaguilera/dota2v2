@@ -1,92 +1,8 @@
--- Order Filter; order can be casting an ability, moving, clicking to attack, using scan (radar), glyph etc.
+-- Keeps teleports off ground that nobody can walk out of, see pog_teleport.lua
 function barebones:OrderFilter(filter_table)
-	--PrintTable(filter_table)
-
-	local order = filter_table.order_type
-	local units = filter_table.units
-	local playerID = filter_table.issuer_player_id_const
-
-	-- Order enums:
-	-- DOTA_UNIT_ORDER_NONE = 0
-	-- DOTA_UNIT_ORDER_MOVE_TO_POSITION = 1
-	-- DOTA_UNIT_ORDER_MOVE_TO_TARGET = 2
-	-- DOTA_UNIT_ORDER_ATTACK_MOVE = 3
-	-- DOTA_UNIT_ORDER_ATTACK_TARGET = 4
-	-- DOTA_UNIT_ORDER_CAST_POSITION = 5
-	-- DOTA_UNIT_ORDER_CAST_TARGET = 6
-	-- DOTA_UNIT_ORDER_CAST_TARGET_TREE = 7
-	-- DOTA_UNIT_ORDER_CAST_NO_TARGET = 8
-	-- DOTA_UNIT_ORDER_CAST_TOGGLE = 9
-	-- DOTA_UNIT_ORDER_HOLD_POSITION = 10
-	-- DOTA_UNIT_ORDER_TRAIN_ABILITY = 11
-	-- DOTA_UNIT_ORDER_DROP_ITEM = 12
-	-- DOTA_UNIT_ORDER_GIVE_ITEM = 13
-	-- DOTA_UNIT_ORDER_PICKUP_ITEM = 14
-	-- DOTA_UNIT_ORDER_PICKUP_RUNE = 15
-	-- DOTA_UNIT_ORDER_PURCHASE_ITEM = 16
-	-- DOTA_UNIT_ORDER_SELL_ITEM = 17
-	-- DOTA_UNIT_ORDER_DISASSEMBLE_ITEM = 18
-	-- DOTA_UNIT_ORDER_MOVE_ITEM = 19
-	-- DOTA_UNIT_ORDER_CAST_TOGGLE_AUTO = 20
-	-- DOTA_UNIT_ORDER_STOP = 21
-	-- DOTA_UNIT_ORDER_TAUNT = 22
-	-- DOTA_UNIT_ORDER_BUYBACK = 23
-	-- DOTA_UNIT_ORDER_GLYPH = 24
-	-- DOTA_UNIT_ORDER_EJECT_ITEM_FROM_STASH = 25
-	-- DOTA_UNIT_ORDER_CAST_RUNE = 26
-	-- DOTA_UNIT_ORDER_PING_ABILITY = 27
-	-- DOTA_UNIT_ORDER_MOVE_TO_DIRECTION = 28
-	-- DOTA_UNIT_ORDER_PATROL = 29
-	-- DOTA_UNIT_ORDER_VECTOR_TARGET_POSITION = 30
-	-- DOTA_UNIT_ORDER_RADAR = 31
-	-- DOTA_UNIT_ORDER_SET_ITEM_COMBINE_LOCK = 32
-	-- DOTA_UNIT_ORDER_CONTINUE = 33
-	-- DOTA_UNIT_ORDER_VECTOR_TARGET_CANCELED = 34
-	-- DOTA_UNIT_ORDER_CAST_RIVER_PAINT = 35
-	-- DOTA_UNIT_ORDER_PREGAME_ADJUST_ITEM_ASSIGNMENT = 36
-	-- DOTA_UNIT_ORDER_DROP_ITEM_AT_FOUNTAIN = 37
-	-- DOTA_UNIT_ORDER_TAKE_ITEM_FROM_NEUTRAL_ITEM_STASH = 39
-
-	-- Example 1: If the order is an ability
-	if order == DOTA_UNIT_ORDER_CAST_POSITION or order == DOTA_UNIT_ORDER_CAST_TARGET or order == DOTA_UNIT_ORDER_CAST_NO_TARGET or order == DOTA_UNIT_ORDER_CAST_TOGGLE or order == DOTA_UNIT_ORDER_CAST_TOGGLE_AUTO then
-		local ability_index = filter_table.entindex_ability
-		local ability
-		if ability_index then
-			ability = EntIndexToHScript(ability_index)
-		end
-		local caster
-		if units and units["0"] then
-			caster = EntIndexToHScript(units["0"])
-		end
+	if filter_table.order_type == DOTA_UNIT_ORDER_CAST_POSITION then
+		barebones:RedirectTeleport(filter_table)
 	end
-
-	-- Example 2: If the order is a simple move command
-	if order == DOTA_UNIT_ORDER_MOVE_TO_POSITION and units then
-		local destination_x = filter_table.position_x
-		local destination_y = filter_table.position_y
-		local unit_with_order
-		if units["0"] then
-			unit_with_order = EntIndexToHScript(units["0"])
-		end
-	end
-	
-	-- Example 3: Disable item sharing for a custom courier that everyone can control
-	--[[
-	if order == DOTA_UNIT_ORDER_DROP_ITEM or order == DOTA_UNIT_ORDER_GIVE_ITEM then
-		local unit_with_order = EntIndexToHScript(units["0"])
-		local ability_index = filter_table.entindex_ability
-		local ability = EntIndexToHScript(ability_index)
-
-		if unit_with_order:IsCourier() and ability and ability:IsItem() then
-			local purchaser = ability:GetPurchaser()
-			if purchaser and purchaser:GetPlayerID() ~= playerID then
-				CustomGameEventManager:Send_ServerToPlayer(PlayerResource:GetPlayer(playerID), "display_custom_error", { message = "#hud_error_courier_cant_order_item" })
-				return false
-			end
-		end
-	end
-	]]
-
 	return true
 end
 
@@ -127,6 +43,10 @@ function barebones:DamageFilter(keys)
 	if attacker:IsNull() or victim:IsNull() then
 		return false
 	end
+
+	if victim:GetUnitName() == "npc_dota_roshan" then
+		barebones:roarAtKillers(victim, attacker, damage_after_reductions)
+	end
 	
 	-- Update the gold bounty of the hero before he dies
 	if USE_CUSTOM_HERO_GOLD_BOUNTY then
@@ -146,21 +66,6 @@ function barebones:DamageFilter(keys)
 			victim:SetMinimumGoldBounty(gold_bounty)
 			victim:SetMaximumGoldBounty(gold_bounty)
 		end
-	end
-
-	return true
-end
-
--- Modifier (buffs, debuffs) filter function
-function barebones:ModifierFilter(keys)
-	--PrintTable(keys)
-
-	local unit_with_modifier = EntIndexToHScript(keys.entindex_parent_const)
-	local modifier_name = keys.name_const
-	local modifier_duration = keys.duration
-	local modifier_caster
-	if keys.entindex_caster_const then
-		modifier_caster = EntIndexToHScript(keys.entindex_caster_const)
 	end
 
 	return true
@@ -190,22 +95,6 @@ function barebones:ExperienceFilter(keys)
 	return true
 end
 
--- Tracking Projectile (attack and spell projectiles) filter function
-function barebones:ProjectileFilter(keys)
-	--PrintTable(keys)
-
-	local can_be_dodged = keys.dodgeable                   -- values: 1 for yes, 0 for no
-	local ability_index = keys.entindex_ability_const      -- value if not ability: -1
-	local source_index = keys.entindex_source_const
-	local target_index = keys.entindex_target_const
-	local expire_time = keys.expire_time
-	local is_an_attack_projectile = keys.is_attack         -- values: 1 for yes or 0 for no
-	local max_impact_time = keys.max_impact_time
-	local projectile_speed = keys.move_speed
-
-	return true
-end
-
 -- Bounty Rune Filter, can be used to modify Alchemist's Greevil Greed for example
 function barebones:BountyRuneFilter(keys)
 	--PrintTable(keys)
@@ -215,46 +104,6 @@ function barebones:BountyRuneFilter(keys)
 	local xp_bounty = keys.xp_bounty		-- value: 0
 
 	keys.gold_bounty = barebones:Get_POG_BOUNTY_RUNE_GOLD_AMOUNT(playerID)
-
-	return true
-end
-
--- Healing Filter, can be used to modify how much hp regen and healing a unit is gaining
--- Triggers every time a unit gains health
-function barebones:HealingFilter(keys)
-	--PrintTable(keys)
-
-	local healing_target_index = keys.entindex_target_const
-	local heal_amount = keys.heal -- heal amount of the ability or health restored with hp regen during server tick
-
-	local healer_index
-	if keys.entindex_healer_const then
-		healer_index = keys.entindex_healer_const
-	end
-
-	local healing_ability_index
-	if keys.entindex_inflictor_const then
-		healing_ability_index = keys.entindex_inflictor_const
-	end
-
-	local healing_target = EntIndexToHScript(healing_target_index)
-
-	-- Find the source of the heal - the healer
-	local healer
-	if healer_index then
-		healer = EntIndexToHScript(healer_index)
-	else
-		healer = healing_target -- hp regen
-	end
-
-	-- Find healing ability
-	-- Abilities that give bonus hp regen don't count as healing abilities!!!
-	local healing_ability
-	if healing_ability_index then
-		healing_ability = EntIndexToHScript(healing_ability_index)
-	else
-		healing_ability = nil -- hp regen
-	end
 
 	return true
 end
@@ -293,68 +142,6 @@ function barebones:GoldFilter(keys)
 
 	DebugPrint("Gold being changed, reason: "..reason)
 
-	-- Disable all hero kill gold
-	-- if DISABLE_ALL_GOLD_FROM_HERO_KILLS then
-	-- 	if reason == DOTA_ModifyGold_HeroKill then
-	-- 		return false
-	-- 	end
-	-- end
 	keys.gold = barebones:Get_POG_GOLD_WITH_REASON(keys.gold, reason, playerID)
-	return true
-end
-
--- Inventory filter, triggers every time a unit picks up or buys an item, doesn't trigger when you change item's slot inside inventory
-function barebones:InventoryFilter(keys)
-	--PrintTable(keys)
-
-	local unit_with_inventory_index = keys.inventory_parent_entindex_const -- -1 if not defined
-	local item_index = keys.item_entindex_const
-	local owner_index = keys.item_parent_entindex_const -- -1 if not defined
-	local item_slot = keys.suggested_slot -- slot in which the item should be put, usually its -1 meaning put in the first free slot
-
-	-- Item slots:
-	-- Inventory slots: DOTA_ITEM_SLOT_1 - DOTA_ITEM_SLOT_9
-	-- Backpack slots: DOTA_ITEM_SLOT_7 - DOTA_ITEM_SLOT_9
-	-- Stash slots: DOTA_STASH_SLOT_1 - DOTA_STASH_SLOT_6
-	-- Teleport scroll slot: DOTA_ITEM_TP_SCROLL = 15
-	-- Neutral item slot: DOTA_ITEM_NEUTRAL_SLOT = 16
-	-- Other constants:
-	-- DOTA_ITEM_INVENTORY_SIZE = 9 (DOTA_ITEM_SLOT_1 = 0; DOTA_ITEM_SLOT_9 = 8)
-	-- DOTA_ITEM_STASH_MIN = 9 (same as DOTA_STASH_SLOT_1)
-	-- DOTA_ITEM_STASH_MAX = 15
-	-- DOTA_ITEM_TRANSIENT_ITEM = 17
-	-- DOTA_ITEM_TRANSIENT_RECIPE = 18
-	-- DOTA_ITEM_MAX = 19
-	-- DOTA_ITEM_TRANSIENT_CAST_ITEM = 20
-
-	local unit_with_inventory
-	local unit_name
-	if unit_with_inventory_index and unit_with_inventory_index ~= -1 then
-		unit_with_inventory = EntIndexToHScript(unit_with_inventory_index)
-		unit_name = unit_with_inventory:GetUnitName()
-	end
-
-	local item 
-	if item_index then
-		item = EntIndexToHScript(item_index)
-	end
-	local item_name
-	if item then
-		item_name = item:GetName()
-	end
-
-	local owner_of_this_item
-	if owner_index and owner_index ~= -1 then
-		-- not reliable
-		owner_of_this_item = EntIndexToHScript(owner_index)
-	elseif item then
-		owner_of_this_item = item:GetPurchaser()
-	end
-
-	local owner_name
-	if owner_of_this_item then
-		owner_name = owner_of_this_item:GetUnitName()
-	end
-
 	return true
 end

@@ -35,48 +35,16 @@
         
         // Special	
         //-------------------------------------------------------------------------------------------------------------
-        "AbilitySpecial"
+        "AbilityValues"
         {
-            "01"
-            {
-                "var_type"				"FIELD_INTEGER"
-                "health_restore"		"110"
-            }
-            "02"
-            {
-                "var_type"				"FIELD_INTEGER"
-                "mana_restore"			"60"
-            }			
-            "03"
-            {
-                "var_type"				"FIELD_INTEGER"
-                "health_restore_pct"	"0"
-            }
-            "04"
-            {
-                "var_type"				"FIELD_INTEGER"
-                "mana_restore_pct"		"0"
-            }
-            "05"
-            {
-                "var_type"				"FIELD_FLOAT"
-                "restore_time"			"3"
-            }
-            "06"
-            {
-                "var_type"				"FIELD_INTEGER"
-                "max_charges"			"3"
-            }
-            "07"
-            {
-                "var_type"				"FIELD_INTEGER"
-                "break_on_hero_damage"	"1"
-            }
-            "08"
-            {
-                "var_type"				"FIELD_FLOAT"
-                "rune_expire_time"		"90.0"
-            }
+            "health_restore"              "110"
+            "mana_restore"                "60"
+            "health_restore_pct"          "0"
+            "mana_restore_pct"            "0"
+            "restore_time"                "3"
+            "max_charges"                 "3"
+            "break_on_hero_damage"        "1"
+            "rune_expire_time"            "90.0"
         }
     }
 }

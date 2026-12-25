@@ -101,11 +101,11 @@ function modifier_item_pog_black_king_bar:GetModifierBonusStats_Strength()
     return self.bonus_strength
 end
 
-function modifier_item_pog_black_king_bar:MODIFIER_PROPERTY_HP_REGEN_AMPLIFY_PERCENTAGE()
+function modifier_item_pog_black_king_bar:GetModifierHPRegenAmplify_Percentage()
     return self.bonus_regen_amp
 end
 
-function modifier_item_pog_black_king_bar:MODIFIER_PROPERTY_LIFESTEAL_AMPLIFY_PERCENTAGE()
+function modifier_item_pog_black_king_bar:GetModifierLifestealRegenAmplify_Percentage()
     return self.bonus_regen_amp
 end
 
@@ -171,10 +171,10 @@ function modifier_item_pog_black_king_bar_buff:GetModifierBonusStats_Strength()
     return self.bonus_strength
 end
 
-function modifier_item_pog_black_king_bar_buff:MODIFIER_PROPERTY_HP_REGEN_AMPLIFY_PERCENTAGE()
+function modifier_item_pog_black_king_bar_buff:GetModifierHPRegenAmplify_Percentage()
     return self.bonus_regen_amp
 end
 
-function modifier_item_pog_black_king_bar_buff:MODIFIER_PROPERTY_LIFESTEAL_AMPLIFY_PERCENTAGE()
+function modifier_item_pog_black_king_bar_buff:GetModifierLifestealRegenAmplify_Percentage()
     return self.bonus_regen_amp
 end

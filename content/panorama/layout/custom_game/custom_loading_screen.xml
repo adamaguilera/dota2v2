@@ -4,7 +4,9 @@
 	</styles>
 	<Panel class="AddonLoadingRoot">
 		<Panel id="TitlePanel"> 
-			<Label id="AddonTitle" text="#addon_game_name" style=""/>
+			<Label id="AddonTitle" text="#addon_game_name"/>
+			<Panel id="TitleRule"/>
+			<Label id="AddonModes" text="#addon_loading_modes"/>
 		</Panel>
 	</Panel>
 </root>

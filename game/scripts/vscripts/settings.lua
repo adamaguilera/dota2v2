@@ -1,6 +1,4 @@
 -- In this file you can set up all the properties and settings for your game mode.
--- pog_map.lua
-require('pog_map')
 
 -- OFFICIAL SETTINGS
 USE_DEBUG = false                       -- Should we print statements on almost every function/event call? For debugging.
@@ -14,6 +12,15 @@ UNIVERSAL_SHOP_MODE = false             -- Should the shops contain all items?
 NORMAL_START_GOLD = 700                 -- Starting Gold
 ROSHAN_MINIMUM_RESPAWN = 240
 ROSHAN_MAXIMUM_RESPAWN = 360
+ROSHAN_LEASH_RANGE = 900                -- How far from his spawn Roshan chases before he gives up and walks back
+ROSHAN_HOME_RADIUS = 100                -- How close to his spawn counts as being home
+ROSHAN_ROAR_HEALTH = 0.85               -- Below this part of his health he roars at the team that killed him last, as in Dota
+-- Dota's values of item_roshans_banner, by banner level where it has three
+ROSHAN_BANNER_HITS = { 6, 8, 10 }
+ROSHAN_BANNER_RADIUS = { 600, 900, 1200 }
+ROSHAN_BANNER_HEALTH_PERCENT = 75
+ROSHAN_BANNER_DAMAGE_PERCENT = 50
+ROSHAN_BANNER_MODEL_SCALE = 25
 
 -- TESTING SETTINGS
 -- USE_DEBUG = true                       -- Should we print statements on almost every function/event call? For debugging.
@@ -32,13 +39,12 @@ ROSHAN_MAXIMUM_RESPAWN = 360
 
 -- Pog Settings
 POG_HERO_POOL = {}
-POG_HERO_SELECTED = {}
 POG_MAX_ADDITIONAL_BANS = 8
 POG_ADDITIONAL_BAN_FREQUENCY = 2
 
 -- hero selection
-DOTA_MAX_HERO_COUNT = 138
-POG_BAN_COUNT = 111
+POG_HERO_POOL_SIZE = 25                 -- How many random heroes are left to pick from each game
+POG_ALWAYS_AVAILABLE_HERO_ID = 138      -- Muerta is never part of the random ban
 POG_MAX_PLAYER_COUNT = 10
 POG_SELECTION_PENALTY_PER_TICK = -50
 POG_RANDOM_GOLD = 200
@@ -50,6 +56,14 @@ POG_MAX_RESPAWN_TIME = 60
 -- shared gold
 SHARED_GOLD_PERCENTAGE = 0.60
 SHARED_MISSED_GOLD_PERCENTAGE = 0.25
+-- Shared gold is multiplied by this for the bigger team when teams are uneven, by its
+-- number of players and then the number of enemies. Pairs not listed keep the full share:
+-- even games, whose pace must not change, and 1v2 and 3v4, which the bonuses of the
+-- smaller team already balance.
+POG_UNEVEN_SHARE_MULTIPLIER = {
+  [3] = { [1] = 0.75, [2] = 0.75 },
+  [4] = { [1] = 0.58, [2] = 0.58 },
+}
 
 -- creep spawning
 POG_RANGED_SPAWN_AMOUNT = 1
@@ -63,22 +77,29 @@ POG_4v4_SIEGE_ADDITIONAL_SPAWN = 1
 -- gold / experience multipliers
 POG_HERO_GOLD_MULTIPLIER = 1.15
 POG_NEUTRAL_GOLD_MULTIPLIER = 1.40
-POG_CREEP_GOLD_MULTIPLIER = 1.25
-POG_CREEP_EXPERIENCE_MULTIPLIER = 1.85
+POG_CREEP_GOLD_MULTIPLIER = 1.40
+POG_CREEP_EXPERIENCE_MULTIPLIER = 1.40
 
 POG_OUTPOST_INVULNERABLE_DURATION = 300
 POG_OUTPOST_EXPERIENCE = 600
 POG_OUTPOST_EXPERIENCE_DELAY = 300
 POG_BEHIND_EXPERIENCE_AMOUNT = 50
 POG_BEHIND_EXPERIENCE_DELAY = 30
-POG_SHRINE_INITIAL_CD = 120
 
 
 -- experience scaling
+-- The bonus for an average neutral creep of the map. The others get more or less, in
+-- proportion to their own experience.
 POG_NEUTRAL_EXPERIENCE_BASE = 13
 POG_NEUTRAL_EXPERIENCE_SCALING = 2 -- per minute
 POG_DEFICIT_NEUTRAL_EXPERIENCE_ADDITIONAL = 25
 POG_4v4_NEUTRAL_EXPERIENCE_SCALING = 1.40
+-- Average experience of the neutral creeps that spawn on each map, measured in game
+POG_NEUTRAL_AVERAGE_EXPERIENCE = 42
+POG_BIG_MAP_NEUTRAL_AVERAGE_EXPERIENCE = 55
+-- Dota's neutral_upgrade: every creep gives this much more after each interval
+NEUTRAL_UPGRADE_EXPERIENCE = 4
+NEUTRAL_UPGRADE_MINUTES = 7.5
 
 -- creep scaling
 POG_CREEP_DAMAGE_SCALING = 2
@@ -92,23 +113,15 @@ POG_4v4_CREEP_HEALTH_SCALING_ADD = 15
 POG_DEFICIT_CREEP_DAMAGE_SCALING_ADD = 1.5
 POG_DEFICIT_CREEP_HEALTH_SCALING_ADD = 22
 
--- comeback mechanic, TO DO maybe?
-POG_COMEBACK_ENABLED = false
-POG_COMEBACK_GOLD_MAX_MULTIPLIER = 2.62
-POG_COMEBACK_GOLD_MIN_MULTIPLIER = 0.34
-POG_COMEBACK_GOLD_MIN_BASE_DIFF = 2400
-POG_COMEBACK_GOLD_DIFF_MULTIPLIER = 1.75
-POG_4v4_COMEBACK_GOLD_MIN_BASE_DIFF = 3300
-
-
 -- scaling variables (team is down a player or it is 4v4 map)
+-- The gold and experience bonuses count once for every missing player
 POG_DEFICIT_GOLD_MULTIPLIER = 1.40
+POG_DEFICIT_SOLO_GOLD_MULTIPLIER = 1.80  -- Replaces the one above for a team of one
 POG_DEFICIT_EXPERIENCE_MULTIPLIER = 1.80
 POG_DEFICIT_RESPAWN_REDUCTION_PERCENT = 0.30
-POG_DEFICIT_BUYBACK_COOLDOWN = 60
+POG_DEFICIT_BUYBACK_COOLDOWN = 60       -- Replaces CUSTOM_BUYBACK_COOLDOWN_TIME for the team with fewer players
 
 -- Debug variables
-POG_DYNAMIC_TEAM_COUNTING = false -- used for debug feature, inefficient code used if enabled
 POG_DYNAMIC_CALCULATIONS = false
 
 
@@ -132,7 +145,7 @@ ENABLE_HERO_RESPAWN = true              -- Should the heroes automatically respa
 ALLOW_SAME_HERO_SELECTION = false       -- Should we let people select the same hero as each other
 LOCK_TEAMS = false                      -- Should we Lock (true) or unlock (false) team assignemnt. If team assignment is locked players cannot change teams.
 
-STRATEGY_TIME = 0.0                     -- How long should strategy time last? Bug: You can buy items during strategy time and it will not be spent!
+STRATEGY_TIME = 20.0                     -- How long should strategy time last? Bug: You can buy items during strategy time and it will not be spent!
 SHOWCASE_TIME = 0.0                     -- How long should show case time be?
 POST_GAME_TIME = 60.0                   -- How long should we let people stay around before closing the server automatically?
 TREE_REGROW_TIME = 300.0                -- How long should it take individual trees to respawn after being cut down/destroyed?
@@ -153,8 +166,8 @@ MINIMAP_RUNE_ICON_SIZE = 1              -- What icon size should we use for rune
 
 BUYBACK_ENABLED = true                  -- Should we allow players to buyback when they die?
 CUSTOM_BUYBACK_COST_ENABLED = false     -- Should we use a custom buyback cost setting?
-CUSTOM_BUYBACK_COOLDOWN_ENABLED = false -- Should we use a custom buyback time?
-CUSTOM_BUYBACK_COOLDOWN_TIME = 300.0    -- Custom buyback cooldown time (needed if CUSTOM_BUYBACK_COOLDOWN_ENABLED is true).
+CUSTOM_BUYBACK_COOLDOWN_ENABLED = true  -- Should we use a custom buyback time?
+CUSTOM_BUYBACK_COOLDOWN_TIME = 300.0    -- Cooldown after the first buyback, doubles with every further one (needed if CUSTOM_BUYBACK_COOLDOWN_ENABLED is true).
 BUYBACK_FIXED_GOLD_COST = 500           -- Fixed custom buyback gold cost (needed if CUSTOM_BUYBACK_COST_ENABLED is true).
 
 DISABLE_FOG_OF_WAR_ENTIRELY = false     -- Should we disable fog of war entirely for both teams?
@@ -166,8 +179,6 @@ USE_CUSTOM_HERO_GOLD_BOUNTY = false     -- Should the gold for hero kills be mod
 HERO_KILL_GOLD_BASE = 110               -- Hero gold bounty base value
 HERO_KILL_GOLD_PER_LEVEL = 10           -- Hero gold bounty increase per level
 HERO_KILL_GOLD_PER_STREAK = 60          -- Hero gold bounty per his kill-streak (Killing Spree: +HERO_KILL_GOLD_PER_STREAK gold; Ultrakill: +2 x HERO_KILL_GOLD_PER_STREAK gold ...)
-DISABLE_ALL_GOLD_FROM_HERO_KILLS = false    -- Should we remove gold gain from hero kills? USE_CUSTOM_HERO_GOLD_BOUNTY needs to be true.
--- NOTE: DISABLE_ALL_GOLD_FROM_HERO_KILLS requires GoldFilter.
 USE_CUSTOM_HERO_LEVELS = false          -- Should the heroes give a custom amount of XP when killed? Can malfunction for levels above 30!
 
 USE_CUSTOM_TOP_BAR_VALUES = true        -- Should we do customized top bar values or use the default kill count per team?
@@ -201,7 +212,6 @@ DISABLE_ANNOUNCER = false               -- Should we disable the announcer from 
 FORCE_PICKED_HERO = nil                 -- What hero should we force all players to spawn as? (e.g. "npc_dota_hero_axe").  Use nil to allow players to pick their own hero.
 -- This will not work if "EnablePickRules" is "1" in 'addoninfo.txt'!
 
-ADD_ITEM_TO_HERO_ON_SPAWN = false       -- Add an example item to the picked hero when he spawns?
 
 -- NOTE: use FIXED_RESPAWN_TIME if you want the same respawn time on every level.
 MAX_RESPAWN_TIME = 65					-- Default Dota doesn't have a limit (it can go above 125). Fast game modes should have 20 seconds.
@@ -268,9 +278,7 @@ ENABLED_RUNES[DOTA_RUNE_INVISIBILITY] = true
 ENABLED_RUNES[DOTA_RUNE_REGENERATION] = true
 ENABLED_RUNES[DOTA_RUNE_ARCANE] = true  -- BUGGED! NEVER SPAWNS!
 
-MAX_NUMBER_OF_TEAMS = 2                         -- How many potential teams can be in this game mode?
 USE_CUSTOM_TEAM_COLORS = false                  -- Should we use custom team colors?
-USE_CUSTOM_TEAM_COLORS_FOR_PLAYERS = false      -- Should we use custom team colors to color the players/minimap?
 
 TEAM_COLORS = {}                        -- If USE_CUSTOM_TEAM_COLORS is set, use these colors.
 TEAM_COLORS[DOTA_TEAM_GOODGUYS] = { 61, 210, 150 }  --    Teal
@@ -283,17 +291,3 @@ TEAM_COLORS[DOTA_TEAM_CUSTOM_5] = { 129, 83, 54 }   --    Brown
 TEAM_COLORS[DOTA_TEAM_CUSTOM_6] = { 27, 192, 216 }  --    Cyan
 TEAM_COLORS[DOTA_TEAM_CUSTOM_7] = { 199, 228, 13 }  --    Olive
 TEAM_COLORS[DOTA_TEAM_CUSTOM_8] = { 140, 42, 244 }  --    Purple
-
-USE_AUTOMATIC_PLAYERS_PER_TEAM = true   -- Should we set the number of players to 10 / MAX_NUMBER_OF_TEAMS?
-
-CUSTOM_TEAM_PLAYER_COUNT = {}           -- If we're not automatically setting the number of players per team, use this table
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_GOODGUYS] = barebones:GetMaxTeamSize() -- you need to set this for each map if maps have a different max number of players per team
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_BADGUYS]  = barebones:GetMaxTeamSize() -- you need to set this for each map if maps have a different max number of players
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_CUSTOM_1] = 0
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_CUSTOM_2] = 0
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_CUSTOM_3] = 0
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_CUSTOM_4] = 0
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_CUSTOM_5] = 0
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_CUSTOM_6] = 0
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_CUSTOM_7] = 0
-CUSTOM_TEAM_PLAYER_COUNT[DOTA_TEAM_CUSTOM_8] = 0

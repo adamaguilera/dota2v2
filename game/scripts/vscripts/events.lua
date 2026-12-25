@@ -14,6 +14,7 @@ function barebones:OnDisconnect(keys)
 
 	Timers:CreateTimer(20, function()
 		barebones:SetTeamCounts()
+		barebones:CheckGG()
 	end)
 end
 
@@ -35,7 +36,6 @@ function barebones:OnGameRulesStateChange(keys)
 
 	elseif new_state == DOTA_GAMERULES_STATE_HERO_SELECTION then
 		DebugPrint("[BAREBONES] Game State changed to: DOTA_GAMERULES_STATE_HERO_SELECTION")
-		self:PostLoadPrecache()
 		self:OnAllPlayersLoaded()
 
 	elseif new_state == DOTA_GAMERULES_STATE_STRATEGY_TIME then
@@ -79,10 +79,11 @@ function barebones:OnNPCSpawned(keys)
 	if unit:GetClassname() == "npc_dota_creep_lane" or unit:GetClassname() == "npc_dota_creep_siege" then
 		local is_upgraded = false
 		local is_mega = false
-		if string.find(unit:GetUnitName(), "upgraded") then 
-			is_upgraded = true
-		elseif string.find(unit:GetUnitName(), "mega") then 
+		-- Mega creep names contain "upgraded" too ("_upgraded_mega")
+		if string.find(unit:GetUnitName(), "mega") then
 			is_mega = true
+		elseif string.find(unit:GetUnitName(), "upgraded") then
+			is_upgraded = true
 		end
 		-- 	multiplier	= creep_scaling_ability:GetSpecialValueFor("super_mult")
 		
@@ -105,8 +106,12 @@ function barebones:OnNPCSpawned(keys)
 		-- unit:SetBaseMoveSpeed(unit:GetBaseMoveSpeed() + creep_scaling_ability:GetSpecialValueFor("melee_ms") * game_time * multiplier) -- Works but doesn't show on client side (wtf...)
 		unit:SetMaxHealth(unit:GetMaxHealth() + additional_health)
 		unit:SetBaseMaxHealth(unit:GetBaseMaxHealth() + additional_health)
-		unit:SetHealth(unit:GetMaxHealth() + additional_health)
+		unit:SetHealth(unit:GetMaxHealth())
 		-- unit:SetBaseHealthRegen(unit:GetBaseHealthRegen()) -- Works
+	end
+
+	if unit:GetUnitName() == "npc_dota_unit_roshans_banner" then
+		barebones:empowerBanner(unit)
 	end
 
 	-- OnHeroInGame
@@ -133,28 +138,8 @@ end
 
 ]]
 function barebones:OnHeroInGame(hero)
-	-- Innate abilities like Earth Spirit Stone Remnant (abilities that a hero needs to have auto-leveled up at the start of the game)
-	-- Add all custom innate abilities here
-	local innate_abilities = {
-		"innate_ability1",
-		"innate_ability2"
-	}
-
-	-- Cycle through any innate abilities found, then set their level to 1
-	for i = 1, #innate_abilities do
-		local current_ability = hero:FindAbilityByName(innate_abilities[i])
-		if current_ability then
-			current_ability:SetLevel(1)
-		end
-	end
-
 	Timers:CreateTimer(0.5, function()
 		local playerID = hero:GetPlayerID()	-- never nil (-1 by default), needs delay 1 or more frames
-
-		-- check for random buff
-		if PlayerResource:HasRandomed(playerID) then
-			hero:ModifyGold(POG_RANDOM_GOLD, true, DOTA_ModifyGold_Unspecified)
-		end
 
 		if PlayerResource:IsFakeClient(playerID) then
 			-- This is happening only for bots
@@ -188,19 +173,14 @@ function barebones:OnHeroInGame(hero)
 				-- This is happening for players when their primary hero spawns for the first time
 				DebugPrint("[BAREBONES] Hero "..hero:GetUnitName().." spawned in the game for the first time for the player with ID "..playerID)
 
-				-- Make heroes briefly visible on spawn (to prevent bad fog of war interactions)
-				hero:MakeVisibleToTeam(DOTA_TEAM_GOODGUYS, 0.5)
-				hero:MakeVisibleToTeam(DOTA_TEAM_BADGUYS, 0.5)
-
 				-- Set the starting gold for the player's hero
 				-- Use 'PlayerResource:ModifyGold(playerID, NORMAL_START_GOLD-600, false, 0)' if GameRules:SetStartingGold breaks again
 				-- If the NORMAL_START_GOLD is less then 600, disable Strategy Time and use 'hero:SetGold(NORMAL_START_GOLD, false)' instead
 				-- Why? Because OnHeroInGame is triggering during PreGame (after Strategy Time) and players can buy items during Strategy Time (starting gold will remain default 600)
 
-				-- Create an item and add it to the player, effectively ensuring they start with the item
-				if ADD_ITEM_TO_HERO_ON_SPAWN then
-					local item = CreateItem("item_example_item", hero, hero)
-					hero:AddItem(item)
+				-- Paid here and not above so that clones and Tempest Doubles don't pay it again
+				if PlayerResource:HasRandomed(playerID) then
+					hero:ModifyGold(POG_RANDOM_GOLD, true, DOTA_ModifyGold_Unspecified)
 				end
 
 				-- Make sure that stuff above will not happen again for the player if some other hero spawns
@@ -212,28 +192,15 @@ function barebones:OnHeroInGame(hero)
 	end)
 end
 
--- An item was picked up off the ground
-function barebones:OnItemPickedUp(keys)
-	DebugPrint("[BAREBONES] OnItemPickedUp")
-	--PrintTable(keys)
-
-	-- Find who picked up the item
-	local unit_entity
-	if keys.UnitEntitIndex then -- keys.UnitEntitIndex may be always nil
-		unit_entity = EntIndexToHScript(keys.UnitEntitIndex)
-	elseif keys.HeroEntityIndex then
-		unit_entity = EntIndexToHScript(keys.HeroEntityIndex)
-	end
-
-	local item_entity = EntIndexToHScript(keys.ItemEntityIndex)
-	local playerID = keys.PlayerID
-	local item_name = keys.itemname
-end
-
 -- A player has reconnected to the game. This function can be used to repaint Player-based particles or change state as necessary
 function barebones:OnPlayerReconnect(keys)
 	DebugPrint("[BAREBONES] A Player has reconnected.")
 	--PrintTable(keys)
+
+	-- The connection state is only final a moment after this event
+	Timers:CreateTimer(1, function()
+		barebones:SetTeamCounts()
+	end)
 
 	local new_state = GameRules:State_Get()
 	if new_state > DOTA_GAMERULES_STATE_HERO_SELECTION then
@@ -251,40 +218,6 @@ function barebones:OnPlayerReconnect(keys)
 			end
 		end
 	end
-end
-
--- An ability was used by a player; Doesn't trigger on disconnected players.
-function barebones:OnAbilityUsed(keys)
-	--PrintTable(keys)
-
-	local playerID = keys.PlayerID
-	local ability_name = keys.abilityname
-
-	-- If you need to adjust abilities on their cast, use Order Filter or modifier events, not this
-end
-
--- A player leveled up an ability; Note: IT DOESN'T TRIGGER WHEN YOU USE SetLevel() ON THE ABILITY!
-function barebones:OnPlayerLearnedAbility(keys)
-	DebugPrint("[BAREBONES] OnPlayerLearnedAbility")
-	--PrintTable(keys)
-
-	local player
-	if keys.player then
-		player = EntIndexToHScript(keys.player)
-	end
-
-	local ability_name = keys.abilityname
-
-	local playerID
-	if player then
-		playerID = player:GetPlayerID()
-	else
-		playerID = keys.PlayerID
-	end
-
-	-- PlayerResource:GetBarebonesAssignedHero(index) is custom-made; can be found in 'player_resource.lua' library
-	-- This could return a wrong hero if you change your hero often during gameplay
-	local hero = PlayerResource:GetBarebonesAssignedHero(playerID)
 end
 
 -- A player leveled up
@@ -351,34 +284,12 @@ function barebones:OnLastHit(keys)
 	local killed_entity = EntIndexToHScript(keys.EntKilled)
 
 	DebugPrint("killed_entity type: "..killed_entity:GetName())
-	if killed_entity:GetName() == "npc_dota_creep_neutral" then
-		local extra_experience = barebones:Get_POG_NEUTRAL_EXPERIENCE(playerID)
-		PlayerResource:GetSelectedHeroEntity(playerID):AddExperience(extra_experience, DOTA_ModifyXP_Unspecified, false, true)
+	local hero = PlayerResource:GetSelectedHeroEntity(playerID)
+	if hero ~= nil and killed_entity:GetName() == "npc_dota_creep_neutral" then
+		local extra_experience = barebones:Get_POG_NEUTRAL_EXPERIENCE(playerID, killed_entity:GetDeathXP())
+		hero:AddExperience(extra_experience, DOTA_ModifyXP_Unspecified, false, true)
 		-- DebugPrint("Added "..extra_experience.." from neutral kill.")
 	end
-end
-
--- A tree was cut down by tango, quelling blade, etc
-function barebones:OnTreeCut(keys)
-	DebugPrint("[BAREBONES] OnTreeCut")
-	--PrintTable(keys)
-
-	-- Tree coordinates on the map
-	local treeX = keys.tree_x
-	local treeY = keys.tree_y
-end
-
--- A rune was activated by a player
-function barebones:OnRuneActivated(keys)
-	DebugPrint("[BAREBONES] OnRuneActivated")
-	--PrintTable(keys)
-
-  local playerID = keys.PlayerID
-  local rune = keys.rune
-
-  -- For Bounty Runes use BountyRuneFilter
-  -- For modifying which runes spawn use RuneSpawnFilter (if it works)
-  -- This event can be used for adding more effects to existing runes.
 end
 
 -- A player picked or randomed a hero, it actually happens on spawn (this is sometimes happening before OnHeroInGame).
@@ -389,17 +300,6 @@ function barebones:OnPlayerPickHero(keys)
 	local hero_name = keys.hero
 	local hero_entity = EntIndexToHScript(keys.heroindex)
 	local player = EntIndexToHScript(keys.player)
-
-	local to_remove = -1
-	for index, id in pairs(POG_HERO_POOL) do
-		if id == keys.heroindex then
-			to_remove = index
-			break
-		end
-	end
-	if to_remove ~= -1 then
-		POG_HERO_POOL[to_remove] = nil
-	end
 
 	Timers:CreateTimer(0.5, function()
 		local playerID = hero_entity:GetPlayerID() -- or player:GetPlayerID() if player is not disconnected
@@ -419,6 +319,22 @@ function barebones:OnPlayerPickHero(keys)
 			end
 		end
 	end)
+end
+
+PLAYER_BUYBACKS = {}
+
+-- The first buyback is always ready. Each one after that waits twice as long as the
+-- one before, so a rich team can't stall the end of a game by buying back forever.
+function barebones:UpdateBuybackCooldown(playerID)
+	local cooldown = CUSTOM_BUYBACK_COOLDOWN_TIME
+	if barebones:PlayerOnDeficitTeam(playerID) then
+		cooldown = POG_DEFICIT_BUYBACK_COOLDOWN
+	end
+	PlayerResource:SetCustomBuybackCooldown(playerID, cooldown * 2 ^ (PLAYER_BUYBACKS[playerID] or 0))
+end
+
+function barebones:OnBuyback(keys)
+	PLAYER_BUYBACKS[keys.player_id] = (PLAYER_BUYBACKS[keys.player_id] or 0) + 1
 end
 
 -- An entity died (an entity killed an entity)
@@ -471,17 +387,18 @@ function barebones:OnEntityKilled(keys)
 	DebugPrint("killed unit class: "..killed_unit:GetName())
 	DebugPrint("Killed team"..killed_teamID.." | "..killer_teamID.." killer team")
 
-	-- share gold
-	if killing_ability == nil or (killing_ability:GetName() ~= "item_hand_of_midas") then
+	-- share gold, but not for denies and suicides
+	local share_multiplier = barebones:Get_POG_SHARE_MULTIPLIER(killer_teamID)
+	if killer_teamID ~= killed_teamID and (killing_ability == nil or killing_ability:GetName() ~= "item_hand_of_midas") then
 		DebugPrint("Will share gold")
 		for id = 0, POG_MAX_PLAYER_COUNT do
 			if barebones:OnTeam(id, killer_teamID) then
 				local shareAmount = 0
 				if barebones:shouldShareGold(killer_owner, id) then
-					shareAmount = math.floor(barebones:Get_POG_BOUNTY(killed_unit:GetGoldBounty(), killed_unit) * SHARED_GOLD_PERCENTAGE)
+					shareAmount = math.floor(barebones:Get_POG_BOUNTY(killed_unit:GetGoldBounty(), killed_unit) * SHARED_GOLD_PERCENTAGE * share_multiplier)
 					DebugPrint("Granting "..shareAmount.." as shared last hit gold to "..id)
 				elseif barebones:shouldShareMissedGold(killer_unit, id) then
-					shareAmount =  math.floor(barebones:Get_POG_BOUNTY(killed_unit:GetGoldBounty(), killed_unit) * SHARED_MISSED_GOLD_PERCENTAGE)
+					shareAmount =  math.floor(barebones:Get_POG_BOUNTY(killed_unit:GetGoldBounty(), killed_unit) * SHARED_MISSED_GOLD_PERCENTAGE * share_multiplier)
 					DebugPrint("Granting "..shareAmount.." as shared missed gold to "..id)
 				end
 				PlayerResource:ModifyGold(id, shareAmount, false, DOTA_ModifyGold_SharedGold)
@@ -581,11 +498,7 @@ function barebones:OnEntityKilled(keys)
 
 		-- Hero Buyback Cooldown
 		if CUSTOM_BUYBACK_COOLDOWN_ENABLED then
-			if barebones:PlayerOnDeficitTeam(killed_unit:GetPlayerID()) then
-				PlayerResource:SetCustomBuybackCooldown(killed_unit:GetPlayerID(), POG_DEFICIT_BUYBACK_COOLDOWN)
-			else
-				PlayerResource:SetCustomBuybackCooldown(killed_unit:GetPlayerID(), CUSTOM_BUYBACK_COOLDOWN_TIME)
-			end
+			barebones:UpdateBuybackCooldown(killed_unit:GetPlayerID())
 		end
 
 		-- Hero Buyback Gold Cost, you can replace BUYBACK_FIXED_GOLD_COST with your formula
@@ -639,10 +552,10 @@ function barebones:OnEntityKilled(keys)
 		end
 	end
 
-	-- -- pog roshan
-	-- if killed_unit:GetUnitName() == "npc_dota_roshan" then
-	-- 	barebones:onRoshanDeath(killed_unit:GetAbsOrigin())
-	-- end
+	-- pog roshan
+	if killed_unit:GetUnitName() == "npc_dota_roshan" then
+		barebones:onRoshanDeath(killer_teamID)
+	end
 end
 
 -- This function is called once when the player fully connects and becomes "Ready" during Loading
@@ -658,53 +571,6 @@ function barebones:OnConnectFull(keys)
 
 	-- PlayerResource:OnPlayerConnect(event) is custom-made; can be found in 'player_resource.lua' library
 	PlayerResource:OnPlayerConnect(keys)
-end
-
--- This function is called whenever a tower is destroyed
-function barebones:OnTowerKill(keys)
-	DebugPrint("[BAREBONES] OnTowerKill")
-	--PrintTable(keys)
-
-	local gold = keys.gold
-	local killer_userID = keys.killer_userid
-	local team = keys.teamnumber
-end
-
--- This function is called whenever a player changes their custom team selection during Custom Game Setup
-function barebones:OnPlayerSelectedCustomTeam(keys)
-	DebugPrint("[BAREBONES] OnPlayerSelectedCustomTeam")
-	--PrintTable(keys)
-
-	local playerID = keys.player_id
-	local success = (keys.success == 1)
-	local team = keys.team_id
-end
-
--- This function is called whenever an NPC reaches its goal position/target (npc can be a lane creep, goal entity can be a path corner)
-function barebones:OnNPCGoalReached(keys)
-	--DebugPrint("[BAREBONES] OnNPCGoalReached")
-	--PrintTable(keys)
-
-	local goal_entity_index = keys.goal_entindex             -- Entity index of the next goal entity on the path (if any) which the npc will now be pathing towards
-	local next_goal_entity_index = keys.next_goal_entindex   -- Entity index of the path goal entity which has been reached
-	local npc_index = keys.npc_entindex                      -- Entity index of the npc which was following a path and has reached a goal entity
-
-	local npc
-	local goal_entity
-
-	if npc_index and goal_entity_index then
-		npc = EntIndexToHScript(npc_index)
-		goal_entity = EntIndexToHScript(goal_entity_index)
-	end
-
-	local next_goal_entity
-	if next_goal_entity_index then
-		next_goal_entity = EntIndexToHScript(next_goal_entity_index)
-	end
-
-	if npc and goal_entity then
-		-- Your code here
-	end
 end
 
 -- This function is called whenever any player sends a chat message to team or to All
@@ -723,18 +589,14 @@ function barebones:OnPlayerChat(keys)
 	end
 end
 
-function barebones:dropRune(location, type)
-	CreateRune(location, type)
-end
-
 function barebones:shouldShareGold(killer_owner, playerID)
 	-- DebugPrint("killer_unit "..killer_owner:GetName()..", id: "..killer_owner:GetPlayerID()..", team: "..killer_owner:GetTeamNumber())
 	-- DebugPrint("player "..PlayerResource:GetPlayer(playerID):GetName()..", id: "..playerID..", team: "..PlayerResource:GetPlayer(playerID):GetTeamNumber())
-	return killer_owner ~= nil and PlayerResource:IsValidPlayerID(playerID) and playerID ~= killer_owner:GetPlayerID() and PlayerResource:GetPlayer(playerID):GetTeamNumber() == killer_owner:GetTeamNumber()
+	return killer_owner ~= nil and PlayerResource:IsValidPlayerID(playerID) and playerID ~= killer_owner:GetPlayerID() and PlayerResource:GetTeam(playerID) == killer_owner:GetTeamNumber()
 end
 
 function barebones:shouldShareMissedGold (killer_unit, playerID)
 	-- DebugPrint("killer_unit "..killer_unit:GetName()..", id: "..killer_unit:GetPlayerID()..", team: "..killer_unit:GetTeamNumber())
 	-- DebugPrint("player "..PlayerResource:GetPlayer(playerID):GetName()..", id: "..playerID..", team: "..PlayerResource:GetPlayer(playerID):GetTeamNumber())
-	return killer_unit ~= nil and killer_unit:GetOwnerEntity() == nil and PlayerResource:IsValidPlayerID(playerID) and PlayerResource:GetPlayer(playerID):GetTeamNumber() == killer_unit:GetTeamNumber()
+	return killer_unit ~= nil and killer_unit:GetOwnerEntity() == nil and PlayerResource:IsValidPlayerID(playerID) and PlayerResource:GetTeam(playerID) == killer_unit:GetTeamNumber()
 end

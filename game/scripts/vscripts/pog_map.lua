@@ -10,20 +10,22 @@ function barebones:setup_map()
 end
 
 function barebones:setup_jungle()
-    Timers:CreateTimer(POG_OUTPOST_INVULNERABLE_DURATION, function()
-        Entities:FindByName(nil, "npc_dota_watch_tower_top"):RemoveModifierByName("modifier_invulnerable")
-        Entities:FindByName(nil, "npc_dota_watch_tower_bottom"):RemoveModifierByName("modifier_invulnerable")
+    -- Timers start in the pre-game, so PRE_GAME_TIME is added to get match clock times.
+    Timers:CreateTimer(PRE_GAME_TIME + POG_OUTPOST_INVULNERABLE_DURATION, function()
+        for _, name in ipairs({ "npc_dota_watch_tower_top", "npc_dota_watch_tower_bottom" }) do
+            local tower = Entities:FindByName(nil, name)
+            if tower ~= nil then
+                tower:RemoveModifierByName("modifier_invulnerable")
+            end
+        end
     end)
-    Timers:CreateTimer(2, function()
-        -- Entities:FindByName(nil, "npc_dota_goodguys_healers"):SetTeam(2)
-        -- Entities:FindByName(nil, "npc_dota_goodguys_healers"):FindAbilityByName("filler_ability"):EndCooldown()
-        -- Entities:FindByName(nil, "npc_dota_goodguys_healers"):FindAbilityByName("filler_ability"):StartCooldown(POG_SHRINE_INITIAL_CD)
-	end)
-    Timers:CreateTimer(2, function()
-        -- Entities:FindByName(nil, "npc_dota_badguys_healers"):SetTeam(3)
-        -- Entities:FindByName(nil, "npc_dota_badguys_healers"):FindAbilityByName("filler_ability"):EndCooldown()
-        -- Entities:FindByName(nil, "npc_dota_badguys_healers"):FindAbilityByName("filler_ability"):StartCooldown(POG_SHRINE_INITIAL_CD)
-    end)
+    -- The maps still contain the shrines that v3.0 removed from play.
+    for _, name in ipairs({ "npc_dota_goodguys_healers", "npc_dota_badguys_healers" }) do
+        local shrine = Entities:FindByName(nil, name)
+        if shrine ~= nil then
+            UTIL_Remove(shrine)
+        end
+    end
     Timers:CreateTimer(PRE_GAME_TIME + POG_OUTPOST_EXPERIENCE_DELAY, function()
         barebones:GrantWatchpostExperience("npc_dota_watch_tower_bottom")
         barebones:GrantWatchpostExperience("npc_dota_watch_tower_top")
@@ -32,29 +34,39 @@ function barebones:setup_jungle()
 end
 
 function barebones:GrantWatchpostExperience(watch_tower_name)
-    local team_id = Entities:FindByName(nil, watch_tower_name):GetTeam()
-    for playerID = 0, DOTA_MAX_TEAM_PLAYERS-1 do
-        if PlayerResource:IsValidPlayerID(playerID) and PlayerResource:GetPlayer(playerID):GetTeam() == team_id then
-            PlayerResource:GetSelectedHeroEntity(playerID):AddExperience(POG_OUTPOST_EXPERIENCE, DOTA_ModifyXP_Outpost, false, true)
+    local tower = Entities:FindByName(nil, watch_tower_name)
+    if tower == nil then
+        return
+    end
+    for playerID = 0, POG_MAX_PLAYER_COUNT do
+        local hero = PlayerResource:GetSelectedHeroEntity(playerID)
+        if hero ~= nil and barebones:OnTeam(playerID, tower:GetTeam()) then
+            hero:AddExperience(POG_OUTPOST_EXPERIENCE, DOTA_ModifyXP_Outpost, false, true)
         end
     end
 end
 
+-- Players are compared with the highest level in the game. The levels of a team with
+-- fewer players don't count for its enemies: they come from the deficit bonus, and
+-- chasing them would hand most of the catch-up experience to the bigger team.
 function barebones:GrantBehindExperience()
-    local maxLevel = 0
-    for playerID = 0, DOTA_MAX_TEAM_PLAYERS  do
-        if PlayerResource:IsValidPlayerID(playerID) then
-            local level = PlayerResource:GetSelectedHeroEntity(playerID):GetLevel()
-            if level > maxLevel then
-                maxLevel = level
-            end
+    local heroes = {}
+    for playerID = 0, POG_MAX_PLAYER_COUNT do
+        local hero = PlayerResource:IsValidPlayerID(playerID) and PlayerResource:GetSelectedHeroEntity(playerID)
+        if hero then
+            table.insert(heroes, hero)
         end
     end
-    for playerID = 0, DOTA_MAX_TEAM_PLAYERS  do
-        if PlayerResource:IsValidPlayerID(playerID) and PlayerResource:GetSelectedHeroEntity(playerID):GetLevel() < maxLevel then
-            local difference = maxLevel - PlayerResource:GetSelectedHeroEntity(playerID):GetLevel()
-            local amount = POG_BEHIND_EXPERIENCE_AMOUNT * difference
-            PlayerResource:GetSelectedHeroEntity(playerID):AddExperience(amount, DOTA_ModifyXP_Unspecified , false, true)
+    for _, hero in ipairs(heroes) do
+        local maxLevel = 0
+        for _, other in ipairs(heroes) do
+            if other:GetTeamNumber() == hero:GetTeamNumber() or not barebones:TeamHasDeficit(other:GetTeamNumber()) then
+                maxLevel = math.max(maxLevel, other:GetLevel())
+            end
+        end
+        local difference = maxLevel - hero:GetLevel()
+        if difference > 0 then
+            hero:AddExperience(POG_BEHIND_EXPERIENCE_AMOUNT * difference, DOTA_ModifyXP_Unspecified, false, true)
         end
     end
 end

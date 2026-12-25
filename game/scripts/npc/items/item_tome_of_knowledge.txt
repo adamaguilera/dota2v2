@@ -13,6 +13,9 @@
     // Item Info
     //-------------------------------------------------------------------------------------------------------------
     "ItemCost"                                            "150"
+    // Dota retired this item, so both have to be set back
+    "ItemPurchasable"                                     "1"
+    "IsObsolete"                                          "0"
     "ItemShopTags"                                        "consumable"
     "ItemQuality"                                         "consumable"
     "ItemAliases"                                         "tome of knowledge"
@@ -24,8 +27,8 @@
     "ItemDisplayCharges"                                  "1"
     "ItemStockMax"                                        "3"
     "ItemStockInitial"                                    "0"
-    "ItemStockTime"                                       "300" // (4 minutes + 60 for pre start)
-    "ItemInitialStockTime"                                "240" // (4 minutes)
+    "ItemStockTime"                                       "240" // (4 minutes)
+    "ItemInitialStockTime"                                "300" // (4 minutes + 60 for pre start)
     "BonusDelayedStockCount"                              "0"
     "ItemDeclarations"                                    "DECLARE_PURCHASES_TO_TEAMMATES | DECLARE_PURCHASES_TO_SPECTATORS"
     "ItemSupport"                                         "1"
@@ -33,18 +36,11 @@
 
     // Special
     //-------------------------------------------------------------------------------------------------------------
-    "AbilitySpecial"
+    "AbilityValues"
     {
-      "01"
-      {
-        "var_type"				"FIELD_INTEGER"
-        "xp_bonus"				"600"
-      }
-      "02" // Bonus experience gained per previous tome starts with the third used tome, not with the second
-      {
-        "var_type"				"FIELD_INTEGER"
-        "xp_per_use"			"300" // OAA
-      }
+      "xp_bonus"                    "600"
+      // Added once for every tome already used
+      "xp_per_use"                  "300"
     }
   }
 }

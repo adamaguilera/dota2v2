@@ -1,7 +1,30 @@
 # DOTA2v2 Patch Notes
-v3.0: 7.34 update
-- fixed issues from crashing
-- removed rosh and shrines from 3v3 and 4v4 maps
+v3.1: roshan, new heroes and bug fixes
+- roshan is back on 3v3 and 4v4 maps, respawns every 4-6 minutes
+- roshan now drops his banner from the 2nd kill and refresher shard on every kill from the 3rd
+- roshan armor 20 -> 30
+- roshan now roars at the team that killed him last
+- added largo and bex
+- neutral items updated to the current dota version
+- new loading screen
+- shops updated to the current dota version
+- pog bkb works again, default bkb removed
+- bkb recipe 500g -> 150g (3050g total)
+- tome of knowledge is buyable again at 4 minutes
+- first buyback is always ready, after that the cooldown is 5m and doubles each time
+- deficit team buyback cooldown starts at 1m and doubles each time
+- deficit gold and xp bonuses now stack for each missing player
+- deficit gold bonus when solo 40% -> 80%
+- bigger team shares less gold in uneven games: 60% -> 45% with 3 players, 35% with 4 (not in 3v4)
+- denied creeps no longer give shared gold
+- neutral bonus xp now scales with the creep, big camps give more and small camps give less
+- fixed river runes stacking up when nobody takes them
+- can no longer teleport into areas you get stuck in (high ground is still fair game)
+- blocked off stuck spots around the edge of all maps
+- can no longer see enemy items until you have seen the hero, then only what they last had
+- fixed gg votes counting players who left
+- fixed errors when a player disconnects
+- removed shrines and unfinished items
 
 ## Future ideas
 - Data logging
@@ -15,6 +38,10 @@ v3.0: 7.34 update
 - travel boots changes
 
 ## Previous Patches
+v3.0: 7.34 update
+- fixed issues from crashing
+- removed rosh and shrines from 3v3 and 4v4 maps
+
 v2.3.3: muerta
 - added muerta to each game pick screen
 - decrease creep gold multiplier 1.30 -> 1.25

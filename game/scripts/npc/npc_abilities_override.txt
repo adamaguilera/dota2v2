@@ -4,4 +4,29 @@
 	{
 		"ItemInitialStockTime"			"480.0"
 	}
+
+	// Replaced by item_pog_black_king_bar
+	"item_black_king_bar"
+	{
+		"ItemPurchasable"				"0"
+	}
+	"item_recipe_black_king_bar"
+	{
+		"ItemPurchasable"				"0"
+	}
+
+	// Observer and sentry wards stacked in one slot use these numbers instead of their own
+	"item_ward_dispenser"
+	{
+		"AbilityValues"
+		{
+			"lifetime_observer"						"180"
+			"lifetime_sentry"						"180"
+			"cast_range_observer"					"350"
+			"cast_range_sentry"						"600"
+			"true_sight_range"						"900"
+			"observer_duration_minutes_tooltip"		"3"
+			"sentry_duration_minutes_tooltip"		"3"
+		}
+	}
 }
