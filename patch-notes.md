@@ -1,5 +1,5 @@
 # DOTA2v2 Patch Notes
-v3.1: roshan, new heroes and bug fixes
+v3.2: roshan, new heroes and bug fixes
 - roshan is back on 3v3 and 4v4 maps, respawns every 4-6 minutes
 - roshan now drops his banner from the 2nd kill and refresher shard on every kill from the 3rd
 - roshan armor 20 -> 30
@@ -38,6 +38,13 @@ v3.1: roshan, new heroes and bug fixes
 - travel boots changes
 
 ## Previous Patches
+v3.1: 7.38 update
+- fixed crash on loading
+- increase pog creep gold multiplier from 1.25 -> 1.4
+- decrease pog exp multiplier from 1.85 -> 1.4
+- increased strategy time from 0 to 20 seconds to make facets selectable
+- added kez and ringmaster
+
 v3.0: 7.34 update
 - fixed issues from crashing
 - removed rosh and shrines from 3v3 and 4v4 maps
